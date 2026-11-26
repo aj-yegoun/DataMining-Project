@@ -4,5 +4,9 @@ __pycache__/
 .venv/
 .env
 
+.pytest_cache/
+
 temp/
 outputs/
+
+recsys_code/
