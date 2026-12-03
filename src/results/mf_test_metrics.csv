@@ -1,0 +1,2 @@
+model,split,head_fraction,users,recommendation_rows,catalog_size,head_size,tail_size,recommended_works,recommended_tail_works,catalog_coverage,tail_coverage,tail_at_10,recall_at_10,ndcg_at_10,tail_recall_at_10,tail_eval_users
+MF,test,0.2,222369,2223690,34187,6838,27349,15842,9651,0.4633925176236581,0.3528831035869684,0.3887439346311761,0.0976769077535203,0.0811518644620844,0.0096485954811341,33475
