@@ -1,0 +1,15 @@
+{
+    "model": "MF",
+    "factors": 256,
+    "learning_rate": 0.0005,
+    "epochs": 10,
+    "batch_size": 8192,
+    "user_factor_regularization": 0.02,
+    "item_factor_regularization": 0.04,
+    "user_bias_regularization": 0.02,
+    "item_bias_regularization": 2.0,
+    "optimizer": "SparseAdam",
+    "seed": 42,
+    "top_k": 10,
+    "head_fraction": 0.2
+}
