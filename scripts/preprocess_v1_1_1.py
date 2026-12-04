@@ -17,6 +17,14 @@ from html.parser import HTMLParser
 import json
 import math
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def repo_path(value: str | Path) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else REPO_ROOT / path
+
 import random
 import re
 import sqlite3
@@ -576,6 +584,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--sqlite-dir", type=Path, default=None,
                    help="Directory for temporary SQLite database; needs several GB free")
     args = p.parse_args()
+    if args.books is not None:
+        args.books = repo_path(args.books)
+    if args.interactions is not None:
+        args.interactions = repo_path(args.interactions)
+    if args.out is not None:
+        args.out = repo_path(args.out)
+    if args.sqlite_dir is not None:
+        args.sqlite_dir = repo_path(args.sqlite_dir)
     if args.max_interactions is not None and args.max_interactions < 1:
         p.error("--max-interactions must be >= 1")
     if args.min_train_ratings < 0 or args.min_train_positives < 0:

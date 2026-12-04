@@ -3,12 +3,13 @@ import argparse
 import csv
 import math
 from pathlib import Path
+from common import repo_path, REPO_ROOT
 
 import duckdb
 
 
 def scalar(db, sql):
-    return db.execute(sql).fetchone()[0]
+    return db.execute(sql).fetchall()[0][0]
 
 
 def require_zero(db, label, sql):
@@ -77,7 +78,7 @@ def evaluate(db, path, catalog_size, head_size, user_count):
     exposure = db.execute("""SELECT count(*), count(DISTINCT r.work_id),
         count(DISTINCT r.work_id) FILTER (WHERE i.is_tail),
         avg(CAST(i.is_tail AS INTEGER))
-        FROM recs r JOIN items i USING(work_id)""").fetchone()
+        FROM recs r JOIN items i USING(work_id)""").fetchall()[0]
     rows, works, tails, tail_at_10 = exposure
     if rows != user_count * 10:
         raise ValueError("Recommendation row count mismatch")
@@ -90,7 +91,7 @@ def evaluate(db, path, catalog_size, head_size, user_count):
         GROUP BY r.user_id
     ) SELECT count(*), avg(h::DOUBLE/n), avg(dcg/idcg),
         avg(ht::DOUBLE/nullif(nt,0)), count(*) FILTER (WHERE nt>0)
-    FROM labels JOIN hits USING(user_id) JOIN ideals ON i=least(n,10)""").fetchone()
+    FROM labels JOIN hits USING(user_id) JOIN ideals ON i=least(n,10)""").fetchall()[0]
     users, recall, ndcg, tail_recall, tail_users = accuracy
     if users != user_count:
         raise ValueError("Accuracy evaluation population mismatch")
@@ -110,21 +111,26 @@ def main():
     p.add_argument("--model", action="append", required=True, metavar="NAME=PATH")
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
+    args.data = repo_path(args.data)
+    args.out = repo_path(args.out)
     if not 0 < args.head_fraction < 1:
         p.error("--head-fraction must be between zero and one")
     models = []
     for spec in args.model:
         name, sep, path = spec.partition("=")
-        if not sep or not name or not Path(path).is_file():
+        if not sep or not name or not repo_path(path).is_file():
             p.error(f"Invalid model input: {spec}")
-        models.append((name, Path(path)))
+        models.append((name, repo_path(path)))
     if len({name for name, _ in models}) != len(models):
         p.error("Duplicate model names")
     results = []
     with duckdb.connect() as db:
         db.execute("SET threads=2")
         db.execute("SET memory_limit='3GB'")
-        db.execute("SET temp_directory='bookrec_duckdb_tmp'")
+        temp_path = REPO_ROOT / "outputs" / "bookrec_duckdb_tmp"
+        temp_path.mkdir(parents=True, exist_ok=True)
+        temp_dir = temp_path.as_posix()
+        db.execute("SET temp_directory='" + temp_dir.replace("'", "''") + "'")
         print("Preparing shared evaluation data...", flush=True)
         sizes = prepare(db, args.data, args.split, args.head_fraction)
         print(f"Catalog={sizes[0]:,}, Head={sizes[1]:,}, Tail={sizes[0]-sizes[1]:,}, Users={sizes[2]:,}", flush=True)

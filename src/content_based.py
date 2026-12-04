@@ -1,7 +1,7 @@
 """Goodreads Content-Based Filtering (TF-IDF + author tokens).
 
 Algorithm copied without mathematical changes from recommend(1).py.
-Run at the project root: python recsys_code/content_based.py --split validation
+Run at the project root: python src/content_based.py --split validation
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from scipy import sparse
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.preprocessing import normalize
 
-from common import CandidateRanker, load_eval_users, load_metadata, parquet_chunks, positive_mask, save_and_evaluate
+from common import CandidateRanker, load_eval_users, load_metadata, parquet_chunks, positive_mask, save_and_evaluate, repo_path, RESULTS_DIR
 
 class ContentBasedRecommender(CandidateRanker):
     def __init__(
@@ -111,7 +111,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Goodreads work-level Content-Based Filtering")
     p.add_argument("--data-dir", type=Path, default=Path("data/processed"))
     p.add_argument("--split", choices=["validation", "test"], default="validation")
-    p.add_argument("--output-dir", type=Path, default=Path("outputs"))
+    p.add_argument("--output-dir", type=Path, default=RESULTS_DIR / "cbf")
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--max-users", type=int, help="For quick debugging only; not final evaluation")
     p.add_argument("--batch-size", type=int, default=250_000)
@@ -119,6 +119,8 @@ def main() -> None:
     p.add_argument("--author-weight", type=float, default=0.5)
     p.add_argument("--max-features", type=int, default=40_000)
     args = p.parse_args()
+    args.data_dir = repo_path(args.data_dir)
+    args.output_dir = repo_path(args.output_dir)
     if args.k < 1 or args.batch_users < 1 or args.batch_size < 1:
         p.error("--k, --batch-users and --batch-size must be positive")
     works, candidate_ids = load_metadata(args.data_dir)

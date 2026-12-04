@@ -1,0 +1,3 @@
+-r src/requirements_filtering.txt
+duckdb
+torch

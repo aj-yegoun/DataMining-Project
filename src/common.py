@@ -11,6 +11,15 @@ import pandas as pd
 TRAIN_COLUMNS = ["user_id", "work_id", "rating", "rating_count"]
 OUTPUT_COLUMNS = ["user_id", "work_id", "score", "rank"]
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RESULTS_DIR = REPO_ROOT / "results"
+
+
+def repo_path(value: str | Path) -> Path:
+    """Resolve CLI paths relative to the repository, regardless of working directory."""
+    path = Path(value)
+    return path if path.is_absolute() else REPO_ROOT / path
+
 def parquet_chunks(path: Path, batch_size: int = 250_000) -> Iterator[pd.DataFrame]:
     """Avoid loading the ~23.5M-row train parquet into a single DataFrame."""
     try:

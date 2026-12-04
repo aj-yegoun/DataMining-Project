@@ -3,6 +3,7 @@ import argparse
 import csv
 import math
 from pathlib import Path
+from common import repo_path, RESULTS_DIR
 from tempfile import TemporaryDirectory
 
 import duckdb
@@ -105,8 +106,10 @@ def run(data, output, split, head_fraction):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True, help="Root containing the processed files")
-    parser.add_argument("--out", type=Path, default=Path("outputs/popularity"))
+    parser.add_argument("--out", type=Path, default=RESULTS_DIR / "popularity")
     parser.add_argument("--split", choices=["validation", "test"], default="validation")
     parser.add_argument("--head-fraction", type=float, default=0.2)
     args = parser.parse_args()
+    args.data = repo_path(args.data)
+    args.out = repo_path(args.out)
     run(args.data, args.out, args.split, args.head_fraction)

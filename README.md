@@ -1,110 +1,116 @@
-# 2026-2 데이터마이닝 Team Project
+# 개인화 추천 알고리즘을 통한 도서 추천 편중 완화 가능성 분석
 
-## 팀원
+2026-2 데이터마이닝 Team Project. 인기 기반 추천과 개인화 추천을 비교하여 장서 노출 범위, 비인기 도서 노출, 추천 적합성을 평가한다. 실제 데이터는 도서관 대출 기록이 아닌 Goodreads 독서 및 평점 기록이다.
+
+## Team Members
+
 | 이름 | 학번 | 학과 |
-| :--- | :---: | ---: |
+|---|---|---|
 | 이예고운 | 202422041 | 소프트웨어학과 |
 | 윤아라 | 202422057 | 소프트웨어학과 |
----
 
-# 1. 제안 주제: 개인화 추천 알고리즘을 통한 도서 추천 편중 완화 가능성 분석
+Team Number: G09
 
-**관점:** 도서관의 장서 노출 확대 및 비인기 도서 추천 기회 확보
+## Overview
 
-**핵심 목표:** 
-인기 도서 위주의 추천(Popularity Baseline)과 개인화 추천 알고리즘 3개를 비교하여,
-더 다양한 도서를 추천하고 비인기 도서의 노출을 확대하면서도 이용자의 선호에 부합할 수 있는지 평가한다.
+주요 알고리즘은 TF-IDF 및 저자 특징 기반 Content-based Filtering, 평점의 adjusted cosine 기반 Item-based Collaborative Filtering, 편향과 잠재요인을 학습하는 정규화 Matrix Factorization이다. Popularity는 Train에서 읽은 사용자 수를 사용하는 별도 Baseline이다.
 
-## 1.1 제안 이유
+작품 단위로 통합한 데이터를 사용자별 약 80:10:10으로 분할하며 Positive 평가 앵커를 보존한다. 전처리 및 MF seed는 42이다. Train 명시적 평점이 있는 34,187개 작품 전체를 후보로 사용하고 모든 Train 기록을 추천에서 제외한다. Catalog Coverage, Tail Coverage, Tail@10, Recall@10, NDCG@10, Tail Recall@10을 평가한다. Head는 Train 인기도 상위 20%이며 Tail Recall은 Tail 정답이 있는 사용자만 평균한다.
 
-- 도서관은 많은 장서를 보유하고 있으며, 이용자가 다양한 도서를 발견하고 활용할 수 있도록 추천 서비스를 제공함.
-- 아주대학교 중앙도서관도 북큐레이션, 전공·진로 추천도서, 인기도서 및 신간도서 소개 등을 통해 이용자의 도서 선택을 지원함.
-- 그러나 도서에 대한 관심이 일부 인기작에 집중된다면, 상대적으로 알려지지 않은 도서는 이용자의 취향에 적합하더라도 충분히 소개되지 못할 수 있음.
-- 전체 인기도만 반영하는 추천과 달리, **개인화 추천은 이용자별 취향을 바탕으로 비인기 도서에도 추천 기회를 제공할 가능성**이 있음.
-- 따라서 인기 기반 추천과 세 가지 개인화 추천 알고리즘을 비교하여 **도서 노출 범위, 비인기 도서 노출, 추천 적합성**을 평가하고, 도서관의 장서 추천 서비스에 활용할 수 있는 시사점을 도출하고자 함.
+## Repository Structure
 
-※ 아주대학교 도서관은 **연구 동기 및 적용 사례**이며, 실제 실험은 USCD의 Goodreads 데이터셋으로 진행함.
+```text
+.
+├── README.md
+├── requirements.txt
+├── CLEANUP_REPORT.md
+├── data/README_about_data.md
+├── scripts/
+├── src/
+│   ├── mf_config.json
+│   ├── README_filtering.md
+│   ├── README_MF.md
+│   └── requirements_filtering.txt
+└── results/
+    ├── cbf/{validation,test}/
+    ├── itemcf/{validation,test}/
+    ├── mf/
+    ├── popularity/
+    └── comparison/
+```
 
-# 2. 데이터셋 및 전처리
+`data/raw/`, `data/processed/`, `outputs/`(중간 데이터 및 EDA 및 검증), `recsys_code/`(이전 구현 및 테스트), `temp/`(이전 분석 코드)는 로컬에 유지하고 기존 정책대로 Git에서 제외하였다 (저작권 및 데이터 크기 문제 등). CBF/ItemCF 전체 추천 CSV도 기존 ignore 규칙으로 제외된다. MF 가중치와 전체 추천은 저장소에 없으므로 직접 생성하거나 별도 공유받아야 한다.
 
-- **데이터:** UCSD Goodreads Book Graph의 Mystery, Thriller & Crime 장르 부분집합(도서 메타데이터, 사용자별 독서 여부 `is_read`, 평점 `rating`)
-- **공개 데이터셋 사용 이유:** 사용자별 평가와 도서 특성이 함께 제공되어 동일 조건에서 여러 추천 알고리즘을 비교할 수 있고, 수집·실험 절차를 재현하기 쉬움.
-- **Cleaning:** 중복 평가, 유효하지 않은 식별자·평점 확인 및 정리
-- **Missing Values:** 평점 미기재(0)를 선호 점수와 구분하고, 도서 설명 등 결측 처리
-- **Transformation:** 사용자·도서 ID 인덱싱, 희소 평점 행렬 생성
-- **Feature Engineering:** 도서 설명의 TF-IDF 및 저자 특성으로 도서 프로필 구성
-- **Sampling:** 실행 가능한 부분집합 구성. 읽은 사람 수가 적은 비인기 도서를 과도하게 제거하지 않도록 주의
-- **인기도 정의:** Training Set에서 도서별 `is_read = true`인 **고유 사용자 수(읽은 사람 수)**를 계산하여 내림차순 정렬. 많이 읽힌 도서를 인기 도서로 정의하며, 검증 및 테스트 기록은 인기도 산정에 사용하지 않음.
-- **해석:** `is_read`는 **도서 이용 수요를 간접적으로 보여주는 기록(Proxy)**으로 활용함.
+## Data Access
 
-# 3. 비교 방법
+[UCSD Goodreads Book Graph](https://cseweb.ucsd.edu/~jmcauley/datasets/goodreads.html)의 **Young Adult** 부분집합을 사용한다. 출처 페이지의 By Genre → Young Adult에서 다음 파일을 다운로드하여 `data/raw/`에 둔다.
 
-### 3.1 Popularity Baseline (기준 모델)
+- `goodreads_books_young_adult.json.gz` (사용 파일 105,051,116 bytes)
+- `goodreads_interactions_young_adult.json.gz` (1,840,546,134 bytes)
 
-- 학습 데이터에서 **읽은 사람 수(`is_read = true`인 고유 사용자 수)가 많은 도서부터** 내림차순 정렬하여 모든 이용자에게 동일한 기본 인기 순위를 적용함.
-- 이용자가 학습 데이터에서 이미 읽었거나 평가한 도서는 추천 후보에서 제외하고 상위 10권을 제시함.
-- 개인화 추천이 단순한 인기순 추천보다 도서 노출 범위와 추천 품질을 개선하는지 확인하는 비교 기준으로 사용함.
-- 별도의 필수 수업 알고리즘으로 계산하지 않음.
+리뷰 파일은 필요하지 않다. 제공자는 학술 용도만 허용하며 재배포 및 상업적 이용을 금지하므로 원본과 전처리 데이터를 Git에 포함하지 않는다. 공식 자료는 2017년 말 수집되었다. 팀의 다운로드 일자와 배포 버전은 확인되지 않았다. 로컬 전처리 기록은 `goodreads_young_adult_preprocessing_v1.1.1`, 생성일 2026-11-18(UTC)이다. 출처 페이지 확인일: 2026-12-04. 상세 통계는 [데이터 설명](data/README_about_data.md)을 참조한다.
 
-### 3.2 개인화 추천 알고리즘
+## Environment Setup
 
-1. **Content-Based Filtering:** 사용자가 선호한 도서의 설명·저자 등의 속성과 유사한 도서 추천
-2. **Item-Based Collaborative Filtering:** 사용자들의 도서 평가 패턴으로 도서 간 유사도를 계산하여 추천
-3. **Regularized Latent-Factor Matrix Factorization:** 사용자·도서의 잠재요인과 편향을 학습해 선호도 예측
+Python 3.10 이상이 필요하다 (코드들은 Python 3.12.10 환경에서 실행되었었다). 터미널에서 `python`을 찾지 못하면 VS Code의 Python: Select Interpreter로 설치된 인터프리터를 선택하고 새 터미널을 연다.
 
-# 4. 연구 질문 및 실험 계획
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-## 4.1 연구 질문
+NumPy, pandas, SciPy, scikit-learn, PyArrow, 테스트용 pytest는 기존 `src/requirements_filtering.txt`의 범위를 그대로 포함한다. MF의 기존 실험 명령에는 CUDA GPU와 CUDA 지원 PyTorch가 필요하다. `--device cpu`도 지원하나 GPU 결과와 수치 일치를 보장하지 않는다. 전처리 SQLite 및 Parquet 및 추천 파일에 수 GB 이상의 여유 디스크가 필요하다.
 
-- **RQ1 - 장서 노출 범위:** 개인화 추천은 Popularity Baseline보다 **더 다양한 도서**를 추천하는가?
-- **RQ2 - 비인기 도서 노출:** 개인화 추천은 Popularity Baseline보다 **비인기 도서의 추천 기회**를 확대하는가?
-- **RQ3 - 추천 적합성:** 더 넓은 도서 노출을 제공하는 추천 결과가 **기존 이용자 선호 기록과도 부합하는가?**
+## Reproduction
 
-## 4.2 공통 실험 절차
+명령은 저장소 루트 PowerShell 기준이며 CLI 상대 경로는 저장소 루트를 기준으로 해석한다. 재실행은 지정한 출력을 갱신하므로 보존할 파일이 있으면 `--out`/`--output-dir`을 별도 위치로 지정한다. 이번 정리에서는 전체 실험을 재실행하지 않았다.
 
-1. 사용자별 평가 데이터를 Train / Validation / Test로 분할하여 네 방법에 동일하게 적용함.
-2. 학습 데이터에서 도서별 읽은 사람 수(`is_read = true`인 고유 사용자 수)로 인기도를 산정하고, 예를 들어 상위 20% 도서를 **Head**, 나머지를 **Tail**로 정의함(최종 경계는 EDA 이후 확정).
-3. 네 방법이 **동일한 사용자 집합·추천 후보집합**을 대상으로 사용자별 Top-10 추천을 생성함. 학습 기록에서 이미 읽었거나 평가한 도서는 제외함.
-4. 추천된 도서의 범위와 인기도 구성을 비교하고, 테스트 데이터의 높은 평점(예: 4~5점)을 이용하여 추천 적합성을 평가함.
-5. 전체 도서 추천 결과와 비인기 도서 추천 결과를 함께 해석함. 모델 설정은 Validation으로 선정하고 최종 Test는 평가에만 사용함.
+### 1. 전처리 → 검증 → warm-start 준비
 
-## 4.3 평가 지표
+```powershell
+New-Item -ItemType Directory -Force data/raw
+python scripts/preprocess_v1_1_1.py --books data/raw/goodreads_books_young_adult.json.gz --interactions data/raw/goodreads_interactions_young_adult.json.gz --out outputs/preprocess_full_v1_1_1 --format parquet --seed 42 --min-train-ratings 10 --min-train-positives 5
+python scripts/validate_preprocessed.py --data-dir outputs/preprocess_full_v1_1_1 --out outputs/validation_full_v1_1_1 --min-train-ratings 10 --min-train-positives 5
+python scripts/prepare_warmstart.py --data-dir outputs/preprocess_full_v1_1_1 --out outputs/warmstart_full_v1_1_1 --validation-json outputs/validation_full_v1_1_1/validation_summary.json
+New-Item -ItemType Directory -Force data/processed
+Copy-Item outputs/preprocess_full_v1_1_1/train.parquet,outputs/preprocess_full_v1_1_1/works.parquet,outputs/preprocess_full_v1_1_1/book_work_mapping.parquet data/processed/
+Copy-Item outputs/warmstart_full_v1_1_1/catalog.parquet,outputs/warmstart_full_v1_1_1/validation_truth.parquet,outputs/warmstart_full_v1_1_1/test_truth.parquet,outputs/warmstart_full_v1_1_1/validation_eval_users.parquet,outputs/warmstart_full_v1_1_1/test_eval_users.parquet data/processed/
+```
 
-| 관점 | 지표 | 의미 |
-| --- | --- | --- |
-| 장서 노출 확대 | **Catalog Coverage** | 전체 평가 후보 도서 중 한 번 이상 추천된 도서의 비율 |
-| 비인기 도서 노출 확대 | **Tail Coverage** | 평가 대상 Tail 도서 중 한 번 이상 추천된 도서의 비율 |
-| 비인기 도서 노출 비중 | **Tail@10** | 사용자별 Top-10 추천 목록에서 Tail 도서가 차지하는 비율 |
-| 추천 적합성 | **Recall@10, NDCG@10** | 사용자가 테스트에서 높게 평가한 도서를 얼마나 정확하게 추천하는가 |
-| 비인기 도서 적합성 | **Tail Recall@10** | 테스트에서 높게 평가한 Tail 도서를 얼마나 찾아내는가(해당 기록이 있는 이용자만 계산) |
+판본별 명시적 평점은 사용자–작품별 평균으로 통합하고 0점은 미평가로 취급한다. Train 평점 10개 이상 및 Positive 5개 이상 사용자를 유지한다. Positive 앵커에 조건화한 분할이므로 단순 무작위 분할과 구별해야 한다.
 
-**핵심 판단:** 비인기 도서를 단순히 많이 추천하는 것만으로 성공이라 볼 수 없으므로, **Coverage 계열 지표와 추천 적합성 지표를 함께 보고** 도서관 관점에서 각 방법의 장단점을 평가함.
+### 2. Popularity, CBF, ItemCF
 
-# 5. 기대효과 및 한계
+```powershell
+python src/popularity.py --data data/processed --split validation --out results/popularity --head-fraction 0.2
+python src/popularity.py --data data/processed --split test --out results/popularity --head-fraction 0.2
+python src/content_based.py --split validation --output-dir results/cbf/validation
+python src/content_based.py --split test --output-dir results/cbf/test
+python src/item_based_cf.py --split validation --neighbors 50 --block-size 32 --bias-reg 25 --output-dir results/itemcf/validation
+python src/item_based_cf.py --split test --neighbors 50 --block-size 32 --bias-reg 25 --output-dir results/itemcf/test
+```
 
-- **측정 가능한 결과:** 모델별 추천 도서의 범위, 비인기 도서 노출 비율, 테스트 기록에 기반한 추천 적합성.
-- **기대효과:** 실제 도서관의 추천 서비스에 적용할 경우 상대적으로 알려지지 않은 장서를 이용자에게 소개하는 데 활용할 가능성.
-- **검증할 수 없는 결과:** 추천을 본 후 실제로 책을 선택·대출했는지, 도서관의 실제 대출량이나 장서 이용률이 증가했는지.
-- **데이터 한계:** Goodreads는 아주대학교 중앙도서관의 보유 장서 및 대출 데이터가 아님. `is_read`는 실제 대출이 아닌 독서 여부이며, **도서 이용 수요의 대리 지표**로만 사용함. 독서·평점 이력은 **우리 모델의 추천을 보고 선택했다는 기록이 아니므로**, 실제 이용자 행동 변화로 해석하지 않음.
+나머지는 기존 기본값(CBF author weight=0.5, max features=40,000; ItemCF min common=3, shrinkage=10)을 사용한다. 두 모델에는 학습 seed 옵션이 없다. [필터링 문서](src/README_filtering.md)에 기존 명령 등을 기록하였다. 
 
+### 3. Matrix Factorization
 
-# 6. 역할 분배
+최종 MF 설정은 CLI 기본값과 다르므로 아래 인자를 모두 지정한다. `mf_config.json`은 설정 기록용이며 자동 로드하지 않는다.
 
-## 6.1 이예고운 - 데이터 구축·CBF/CF 개발·보고서 담당
+```powershell
+python src/matrix_factorization.py --mode train --data data/processed --out results/mf --device cuda --seed 42 --factors 256 --lr 0.0005 --epochs 10 --save-epochs 10 --batch-size 8192 --reg 0.02 --reg-factors 0.02 --reg-item-factors 0.04 --reg-item-bias 2.0
+python src/matrix_factorization.py --mode recommend --data data/processed --out results/mf --device cuda --checkpoint results/mf/mf_model.pt --split validation
+python src/matrix_factorization.py --mode recommend --data data/processed --out results/mf --device cuda --checkpoint results/mf/mf_model.pt --split test
+```
 
-1. **데이터셋 확보 및 관리:** Goodreads 원본 데이터 확보, 파일·필드 구조 분석, 독서 이력(`is_read`)과 평점(`rating`)의 의미 및 활용 기준 정리
-2. **EDA:** 사용자별 독서·평점 기록 분포, 도서별 읽은 사람 수, 인기도 분포, 결측 및 데이터 희소성 분석
-3. **데이터 전처리 및 실험 데이터 구축:** 중복·이상값 및 결측 처리, 사용자·도서 인덱싱, 특징 생성, 표본 추출, 공통 Train/Validation/Test 분할
-4. **Content-Based Filtering 구현:** 도서 설명·저자 등 메타데이터를 활용한 특징 추출 및 개인화 추천 모델 개발
-5. **Item-Based Collaborative Filtering 구현:** 사용자–도서 평가 기록에 기반한 도서 유사도 계산 및 추천 모델 개발
-6. **보고서 전반 담당:** 연구 동기·데이터·알고리즘·실험 설계·결과·한계 서술, 팀원별 분석 결과 취합 및 최종 보고서 작성·편집
+[MF 문서](src/README_MF.md)에 최종 설정과 기존 결과를 보존했다.
 
-## 6.2 윤아라 - MF·Popularity Baseline 개발·평가·발표 담당
+### 4. 공통 평가 및 비교표 생성
 
-1. **Popularity Baseline 구현:** 학습 데이터에서 도서별 `is_read = true`인 고유 사용자 수를 집계하고, 가장 많이 읽힌 도서부터 추천하는 기준 모델 개발
-2. **Regularized Latent-Factor Matrix Factorization 구현:** 사용자·도서 평점 기록을 활용한 잠재요인 기반 추천 모델 학습 및 추천 점수 산출
-3. **공통 평가 지표 코드 구현:** Catalog Coverage, Tail Coverage, Tail@10, Recall@10, NDCG@10, Tail Recall@10 계산 함수 개발
-4. **모델 성능 평가:** Popularity Baseline 및 개인화 추천 알고리즘 3개의 결과를 동일 조건에서 평가하고 지표별 성능 비교
-5. **실험 결과 시각화:** 알고리즘별 추천 정확도·장서 노출·비인기 도서 노출 비교 그래프 및 보고서·발표용 Figure 제작
-6. **최종 발표 담당:** 발표 PPT 제작, 발표 흐름·대본 구성, 영상 녹화 및 편집
+네 모델의 Test 추천을 생성한 뒤 실행한다. CSV와 Parquet 모두 지원한다. 기존 비교표를 보존하도록 예시는 별도 파일에 저장한다.
 
+```powershell
+python src/evaluate.py --data data/processed --split test --head-fraction 0.2 --model Popularity=results/popularity/popularity_test_top10.parquet --model CBF=results/cbf/test/cbf_test_top10.csv --model ItemCF=results/itemcf/test/itemcf_test_top10.csv --model MF=results/mf/mf_test_top10.parquet --out results/comparison/model_comparison_reproduced.csv
+```
+
+Validation 평가는 `--split validation`과 각 Validation 추천 경로를 사용한다. 평가기는 정확한 Top-10, 후보 및 사용자 집합, Train 중복 제외를 검증한다. 제출용 표는 [모델 비교 CSV](results/comparison/model_comparison.csv)이다. 최종 그림을 생성하는 추적된 코드는 현재 없다. 로컬 EDA 그림은 `outputs/eda_full/`에 있으며 제출 그림의 생성 코드는 추가 확인이 필요하다.

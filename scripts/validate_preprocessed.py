@@ -12,6 +12,14 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def repo_path(value: str | Path) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else REPO_ROOT / path
+
 import sqlite3
 import sys
 from typing import Any
@@ -318,6 +326,10 @@ def main() -> int:
     p.add_argument("--check-all-work-pairs", action="store_true", help="Additional exact uniqueness audit of interactions_work.parquet")
     p.add_argument("--keep-db", action="store_true", help="Keep large temporary SQLite index in output directory")
     args = p.parse_args()
+    if args.data_dir is not None:
+        args.data_dir = repo_path(args.data_dir)
+    if args.out is not None:
+        args.out = repo_path(args.out)
     if args.batch_size <= 0:
         p.error("--batch-size must be positive")
     try:

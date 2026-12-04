@@ -5,6 +5,7 @@ import argparse
 import math
 import time
 from pathlib import Path
+from common import repo_path, RESULTS_DIR
 
 import numpy as np
 import torch
@@ -217,7 +218,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--mode', choices=['train', 'recommend'], required=True)
     p.add_argument('--data', type=Path, required=True)
-    p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--out', type=Path, default=RESULTS_DIR / 'mf')
     p.add_argument('--device', choices=['cuda', 'cpu'], default='cuda')
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--factors', type=int, default=64)
@@ -233,6 +234,10 @@ def main():
     p.add_argument('--split', choices=['validation', 'test'], default='validation')
     p.add_argument('--score-batch', type=int, default=256)
     args = p.parse_args()
+    args.data = repo_path(args.data)
+    args.out = repo_path(args.out)
+    if args.checkpoint is not None:
+        args.checkpoint = repo_path(args.checkpoint)
 
     if args.reg_factors is None:
         args.reg_factors = args.reg

@@ -2,7 +2,7 @@
 
 Algorithm copied without mathematical changes from recommend(1).py.
 Includes confidence_reg=0.1 and bias_reg=25 baseline from validated run.
-Run at the project root: python recsys_code/item_based_cf.py --split validation
+Run at the project root: python src/item_based_cf.py --split validation
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from common import CandidateRanker, explicit_mask, load_eval_users, load_metadata, parquet_chunks, save_and_evaluate
+from common import CandidateRanker, explicit_mask, load_eval_users, load_metadata, parquet_chunks, save_and_evaluate, repo_path, RESULTS_DIR
 
 class ItemBasedCFRecommender(CandidateRanker):
     def __init__(self, works: pd.DataFrame, catalog_ids: np.ndarray):
@@ -202,7 +202,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Goodreads work-level Item-Based Collaborative Filtering")
     p.add_argument("--data-dir", type=Path, default=Path("data/processed"))
     p.add_argument("--split", choices=["validation", "test"], default="validation")
-    p.add_argument("--output-dir", type=Path, default=Path("outputs"))
+    p.add_argument("--output-dir", type=Path, default=RESULTS_DIR / "itemcf")
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--max-users", type=int, help="For quick debugging only; not final evaluation")
     p.add_argument("--batch-size", type=int, default=250_000)
@@ -214,6 +214,8 @@ def main() -> None:
     p.add_argument("--bias-reg", type=float, default=25.0,
                    help="Regularization strength for item-mean bias (itemCF)")
     args = p.parse_args()
+    args.data_dir = repo_path(args.data_dir)
+    args.output_dir = repo_path(args.output_dir)
     if args.k < 1 or args.batch_users < 1 or args.batch_size < 1:
         p.error("--k, --batch-users and --batch-size must be positive")
     works, candidate_ids = load_metadata(args.data_dir)

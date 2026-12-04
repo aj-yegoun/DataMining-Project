@@ -59,9 +59,6 @@ python src/evaluate.py --data data/processed --split test --head-fraction 0.2 --
 | tail_recall_at_10 | 0.009649 |
 
 ## 결과 파일
-- results/mf_test_metrics.csv: 최종 MF Test 평가
-- results/mf_validation_metrics.csv: 최종 MF Validation 평가 (seed 42)
-- results/model_comparison.csv: 네 알고리즘 비교
-
-학습된 가중치와 전체 추천 결과는 별도로 공유한다.
-비교표의 ItemCF는 팀원에게 전달받은 추천 결과에 대한 평가이며 구현 수정 여부는 확인되지 않았다.
+- results/mf/mf_test_metrics.csv: 최종 MF Test 평가
+- results/mf/mf_validation_metrics.csv: 최종 MF Validation 평가 (seed 42)
+- results/comparison/model_comparison.csv: 네 알고리즘 비교

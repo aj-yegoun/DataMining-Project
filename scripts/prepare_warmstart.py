@@ -14,6 +14,14 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def repo_path(value: str | Path) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else REPO_ROOT / path
+
 import sys
 from typing import Any
 
@@ -244,6 +252,12 @@ def main() -> int:
                         help="Use a PASS validation_summary.json produced by validate_preprocessed.py")
     parser.add_argument("--batch-size", type=int, default=50000)
     args = parser.parse_args()
+    if args.data_dir is not None:
+        args.data_dir = repo_path(args.data_dir)
+    if args.out is not None:
+        args.out = repo_path(args.out)
+    if args.validation_json is not None:
+        args.validation_json = repo_path(args.validation_json)
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
     try:
