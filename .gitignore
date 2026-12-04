@@ -10,3 +10,5 @@ temp/
 outputs/
 
 recsys_code/
+
+results/**/*_top10.csv
